@@ -40,7 +40,115 @@ def possession(df,teams):
 def root_dir():
     here=Path(__file__).resolve().parent
     return next((p for p in (here.parent if here.name=="dashboard" else here,Path.cwd(),here)
-                 if (p/"data").is_dir() and (p/"outputs").is_dir()),None)
+                 if (p/"run_match.py").is_file()),None)
+
+import sys, re, hashlib, threading, time
+
+def store_clip(root, upload):
+    import cv2
+    folder=root/"input_videos"
+    if Path(upload.name).suffix.lower()!=".mp4" or not 0<upload.size<=200*1024**2:
+        raise ValueError("Choose a nonempty MP4 up to 200 MB.")
+    title=re.sub(r"[^a-zA-Z0-9_-]+","_",Path(upload.name.replace("\\","/")).stem).strip("_-")[:54] or "match"
+    if re.fullmatch(r"CON|NUL|PRN|AUX|COM[0-9]|LPT[0-9]",title,re.I):
+        title="clip_"+title
+    digest=hashlib.sha256()
+    with tempfile.NamedTemporaryFile(dir=folder,suffix=".part",delete=False) as f:
+        tmp=Path(f.name)
+        try:
+            upload.seek(0)
+            while chunk:=upload.read(1024*1024):
+                f.write(chunk)
+                digest.update(chunk)
+        except Exception:
+            f.close()
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        cap=cv2.VideoCapture(str(tmp))
+        try:
+            if not cap.isOpened() or not cap.get(cv2.CAP_PROP_FPS)>0 or not cap.get(cv2.CAP_PROP_FRAME_COUNT)>0 or not cap.read()[0]:
+                raise ValueError("This MP4 could not be decoded. Try a different video.")
+        finally:
+            cap.release()
+        for stem in (title,title+"_"+digest.hexdigest()[:12]):
+            p=folder/(stem+".mp4")
+            if p.exists():
+                if p.is_file() and p.stat().st_size==upload.size:
+                    with p.open("rb") as f:
+                        if hashlib.file_digest(f,"sha256").digest()==digest.digest():
+                            return p
+                continue
+            if any((root/sub/stem).exists() for sub in ("data","outputs")) or any(q.stem.lower()==stem.lower() for q in folder.iterdir()):
+                continue
+            with p.open("xb") as target, tmp.open("rb") as src:
+                shutil.copyfileobj(src,target)
+            return p
+        raise ValueError("This name already has saved results. Rename your upload.")
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def launch(root,clip,mode):
+    logdir=root/"outputs"/clip.stem
+    logdir.mkdir(exist_ok=True,parents=True)
+    log=logdir/"analysis.log"
+    args=[sys.executable,"-u","run_match.py","--video",clip.name]
+    if mode:args.append(mode)
+    env=dict(os.environ,FOOTBALL_VIDEO=clip.name,PYTHONUNBUFFERED="1",PYTHONIOENCODING="utf-8")
+    with log.open("wb") as f:
+        return subprocess.Popen(args,cwd=root,stdout=f,stderr=subprocess.STDOUT,env=env),log
+
+def upload_panel(st,root,matches):
+    @st.cache_resource
+    def shared_job():
+        return threading.Lock(),{}
+    lock,job=shared_job()
+    with lock:
+        current=job.copy()
+    if current:
+        clip=current["clip"]
+        code=current["proc"].poll()
+        st.subheader(clip.name)
+        if code is None:
+            st.info("Analysis running on this computer. If a calibration window opens, match at least 4 spread-out pitch landmarks, press S to save, then Q to finish calibration. Let tracking windows finish on their own.")
+        elif code==0:
+            st.success("Analysis complete. Open the match below.")
+        else:
+            st.error("Analysis stopped. Check the last lines below. If tracking was interrupted, choose Rebuild tracking on retry.")
+        with current["log"].open("rb") as f:
+            f.seek(max(0,current["log"].stat().st_size-4000))
+            tail=f.read().decode("utf-8","replace").splitlines()
+        if tail:st.code("\n".join(tail[-10:]),language=None)
+        if code is None:
+            time.sleep(2)
+            st.rerun()
+        if st.button("View match" if code==0 else "Back to uploads",type="primary"):
+            with lock:
+                if job.get("proc") is current["proc"]:job.clear()
+            if code==0:st.session_state["selected_match"]=clip.stem
+            st.rerun()
+        return True
+    with st.expander("Upload or analyse a video",expanded=not matches):
+        st.caption("Local processing • MP4 up to 200 MB • Start with a short, continuous wide shot.")
+        file=st.file_uploader("Upload a match",type=["mp4"])
+        saved=sorted([p.name for p in (root/"input_videos").iterdir() if p.is_file() and p.suffix.lower()==".mp4"])
+        selected=None
+        if file is None and saved:
+            selected=st.selectbox("Or select an existing video",saved,index=None,placeholder="Choose a saved MP4")
+        mode=st.radio("Processing",["Use cached tracking","Adjust calibration","Rebuild tracking"],horizontal=True)
+        flag={"Use cached tracking":"","Adjust calibration":"--calibrate","Rebuild tracking":"--retrack"}[mode]
+        st.caption("New clips open a separate calibration window. Rebuilding replaces this clip’s tracking results.")
+        if st.button("Analyse video",type="primary",disabled=file is None and not selected):
+            try:
+                with lock:
+                    if not job:
+                        clip=store_clip(root,file) if file is not None else root/"input_videos"/selected
+                        proc,log=launch(root,clip,flag)
+                        job.update(proc=proc,log=log,clip=clip)
+                st.rerun()
+            except (OSError,ValueError,ImportError) as exc:
+                st.error(str(exc))
+    return False
 
 def main():
     import streamlit as st
@@ -56,15 +164,18 @@ def main():
     if root is None:
         st.error("Launch from the Football-Analytics folder with data and outputs inside it.")
         return
+    for folder in ("input_videos","data","outputs"):
+        (root/folder).mkdir(exist_ok=True)
     files=["velocity_possession.csv","advanced_possession.csv","player_metrics.csv","pass_detection.csv"]
     matches=sorted([d.name for d in (root/"data").iterdir() if d.is_dir() and
                     (any((d/f).exists() for f in files) or (root/"outputs"/d.name/"videos/full_tactical_replay.mp4").exists())])
+    if upload_panel(st,root,matches):return
     if not matches:
-        st.info("No processed matches found. Run run_match.py first.")
+        st.info("Upload a clip above to start your first analysis.")
         return
     left,right=st.columns([3,2])
     left.title("Match review")
-    key=right.selectbox("Processed match",matches)
+    key=right.selectbox("Processed match",matches,key="selected_match")
     data=root/"data"/key
     output=root/"outputs"/key
     def read(name):
