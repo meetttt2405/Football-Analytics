@@ -1,87 +1,116 @@
-﻿# Football Analytics
+# Football Analytics
 
-An AI-powered football video analytics system that transforms match footage into tactical visualizations and player performance statistics.
+Turn a football clip into a top-down replay, then inspect who may have controlled the ball, where players moved and which passes warrant a second look.
 
-## Features
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-164A41?logo=opencv&logoColor=white)
+![YOLOv8](https://img.shields.io/badge/YOLOv8-111827)
+![Streamlit](https://img.shields.io/badge/Streamlit-CC3744?logo=streamlit&logoColor=white)
 
-- Player detection using YOLOv8
-- Multi-object tracking using BoT-SORT
-- Team classification using K-Means clustering
-- Ball tracking using Kalman filtering
-- Ball recovery and outlier detection
-- Camera movement compensation
-- Dynamic homography
-- 2D tactical replay
-- Ball possession estimation
-- Pass detection
-- Player speed and distance estimation
-- Team heatmaps
-- Interactive Streamlit dashboard
-- Multiple video support
+## Watch the attack
 
-## Technology Stack
+<p align="center">
+  <img src="docs/replay.gif" width="620" alt="Top-down replay of Blue advancing toward the right penalty area against White">
+</p>
 
-- Python
-- OpenCV
-- Ultralytics YOLOv8
-- NumPy
-- Pandas
-- Scikit-learn
-- Streamlit
+Blue and white dots represent tracked players. Yellow marks the estimated ball position when available. This eight-second excerpt shows the tactical view. The local dashboard plays it alongside the original footage.
 
-## Project Structure
+| Blue | White |
+|:---:|:---:|
+| ![Blue team observation density](docs/team_1_heatmap.webp) | ![White team observation density](docs/team_2_heatmap.webp) |
 
-    Football-Analytics/
-    ├── analysis/
-    ├── ball_tracking/
-    ├── dashboard/
-    ├── experiments/
-    ├── pitch_mapping/
-    ├── player_tracking/
-    ├── config.py
-    ├── calibrate_match.py
-    ├── match_geometry.py
-    ├── match_settings.py
-    ├── run_match.py
-    └── requirements.txt
+Blue's strongest hotspot sits just outside the lower edge of the right penalty area. White's sits inside the box. Warmer colours indicate more observations within each map. Areas outside the camera view have little or no data.
 
-## Installation
+## What the system found
 
-Create a virtual environment and install dependencies.
+One 17.8-second clip at 25 fps produced 445 replay frames. A manual annotation marked the final 245 frames out of play. The remaining 200 frames illustrate how possession estimates change with the method.
 
-    python -m venv .venv
-    .venv\Scripts\activate
-    python -m pip install -r requirements.txt
+| Possession method | Assigned frames | Coverage | Blue | White |
+|---|---:|---:|---:|---:|
+| Distance | 81 / 200 | 40.5% | 71 | 10 |
+| Distance and relative velocity | 64 / 200 | 32.0% | 64 | 0 |
 
-## Usage
+At frames 29–38, the ball passed close to a White player. The distance method assigned possession to White. The velocity method flagged a possible pass because the ball was moving quickly relative to that player. All 64 assigned frames went to Blue, while 136 active frames remained unassigned. The clip provides no basis for claiming Blue controlled the entire sequence.
 
-Create the input_videos and models directories.
+### Two passes to review
 
-Place your football footage inside input_videos and supply the required model weights inside models.
+| Frames | Tracking IDs | Estimated distance | Duration | Average speed |
+|---|---|---:|---:|---:|
+| 9–69 | 11 → 103 | 29.95 m | 2.4 s | 44.92 km/h |
+| 107–152 | 103 → 40 | 30.01 m | 1.8 s | 60.02 km/h |
 
-Run the analysis pipeline.
+Both events are candidates inferred from changes in control. Tracking IDs can change when players overlap. These results describe one clip. Measuring accuracy requires independent annotations across more matches.
 
-    python run_match.py --video "match.mp4"
+## How it works
 
-Launch the dashboard.
+```mermaid
+flowchart TD
+    V[Match video] --> P[YOLOv8 and BoT-SORT]
+    P --> T[Jersey colour clustering and track smoothing]
+    V --> B[Ball detection and recovery]
+    B --> K[Outlier filtering and Kalman tracking]
+    V --> H[Pitch calibration and camera motion]
+    H --> M[Projection onto the pitch]
+    K --> M
+    T --> M
+    M --> R[Tactical replay]
+    M --> A[Possession and pass candidates]
+    M --> S[Visible-track statistics and heatmaps]
+    R --> D[Streamlit dashboard]
+    A --> D
+    S --> D
+```
 
-    python -m streamlit run dashboard/match_dashboard.py
+The camera mapping follows pitch features between frames. A saved calibration links image pixels to pitch coordinates. When camera motion becomes unreliable, add another calibration near the affected sequence. Player speed and distance estimates cover usable portions of each track.
 
-## Limitations
+## Run locally
 
-- Tracking accuracy depends on video quality.
-- Pitch calibration requires manual assistance.
-- Possession and pass detection are estimates.
-- Camera cuts and occlusions may affect accuracy.
-- Model weights and sample footage are excluded from this repository.
-- Testing across additional matches is ongoing.
+The commands below use Windows PowerShell. Start with a short, continuous wide shot with visible field markings and contrasting kits.
 
-## Reference
+```powershell
+git clone https://github.com/meetttt2405/Football-Analytics.git
+Set-Location Football-Analytics
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+New-Item -ItemType Directory -Force -Path input_videos, models | Out-Null
+```
 
-Inspired by the Pitch Replay project by Sujar Henry.
+1. Put your video in `input_videos`. The example below uses `match.mp4`. Give each clip a unique filename stem so its results stay separate.
+2. Place the YOLOv8 nano weights at `models/yolov8n.pt`. The separate pitch detection script uses `models/pitch_model.pt`. See [configuration](config.py) for model paths. Videos and weights are excluded from Git.
+3. Start the pipeline from the project root.
 
-https://github.com/Sujar-Henry/pitch-replay
+```powershell
+.\.venv\Scripts\python.exe .\run_match.py --video "match.mp4"
+```
 
-## Author
+On first use, choose a frame with clear line intersections. Match the same landmarks in the footage and pitch diagram. Spread the points across the visible field. Press **U** to undo a point, **S** to save a calibration and **Q** to finish calibration. Let tracking run to the end.
 
-Meetraj Vala
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run .\dashboard\match_dashboard.py
+```
+
+Choose a processed match to compare possession methods, view team heatmaps, filter pass candidates and export player statistics.
+
+| Option for `run_match.py` | Purpose |
+|---|---|
+| `--calibrate` | Add or revise pitch landmarks |
+| `--remap` | Recalculate camera motion |
+| `--retrack` | Rerun player and ball detection |
+| `--no-replay` | Skip video rendering |
+
+## Where results go
+
+- `data/<video-stem>/` holds calibration, tracking CSVs, possession, pass candidates and player metrics. Optional `match.json` settings include team names and manually marked events.
+- `outputs/<video-stem>/videos/` contains the tactical replay.
+- `outputs/<video-stem>/graphs/` contains the team heatmaps.
+
+## Limitations and next tests
+
+- Verify camera alignment against pitch markings, particularly after cuts or zooms.
+- Compare ball tracks with manually marked positions during fast movement and occlusion. Predictions can drift when detections disappear.
+- Test new jersey colours, camera angles and lighting. Two colour clusters can include referees or goalkeepers.
+- Evaluate pass candidates against reviewed events and report both precision and recall. Goals and stoppages currently rely on optional annotations.
+
+## Credits
+
+Built by **Meetraj Vala**. [Pitch Replay by Sujar Henry](https://github.com/Sujar-Henry/pitch-replay) inspired the tactical replay workflow.
