@@ -182,19 +182,4 @@ if active > 0:
         round(assigned / active * 100, 2), "%"
     )
 
-# Validate previously incorrect possession
-print("\nValidation of frames 29-38:")
-
-print(
-    result.loc[
-        result["Frame"].between(29, 38),
-        [
-            "Frame",
-            "Previous_Team",
-            "Relative_Speed_ms",
-            "Possession_Team"
-        ]
-    ].round(2).to_string(index=False)
-)
-
 print("\nVelocity possession dataset saved!")

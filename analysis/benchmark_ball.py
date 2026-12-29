@@ -52,7 +52,7 @@ def main():
     data=Path('data')/clip.stem
     if not clip.is_file():raise SystemExit('Run from Football-Analytics and check the video filename.')
     methods={}
-    for method,name in [('Raw YOLO','ball_tracking_data.csv'),('Final tracker','final_ball_tracking.csv')]:
+    for method,name in [('Raw YOLO','ball_tracking_data.csv'),('V1','final_ball_tracking.csv'),('V3','ball_tracking_v3.csv')]:
         if not (data/name).is_file():raise SystemExit(f'Missing {data/name}. Process this clip first.')
         methods[method]=table(data/name)
     cap=cv.VideoCapture(str(clip))

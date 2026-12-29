@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as cfg
+from tracker_pipeline import VISUAL
 import match_settings as ms
 
 import pandas as pd
@@ -42,7 +43,7 @@ for _, row in ball.iterrows():
         team = "Out of Play"
 
     elif (
-        row["Status"] in ["Detected", "Recovered"]
+        row["Status"] in VISUAL
         and pd.notna(bx)
         and pd.notna(by)
     ):
@@ -180,5 +181,5 @@ if active > 0:
         round(assigned / active * 100, 2), "%"
     )
 
-print("\nPrevious coverage: 36%")
+
 print("Advanced possession dataset saved!")

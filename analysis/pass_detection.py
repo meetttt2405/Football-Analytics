@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as cfg
+from tracker_pipeline import VISUAL
 import match_settings as ms
 
 import pandas as pd
@@ -107,7 +108,7 @@ for i in range(len(controls) - 1):
         continue
 
     measured = between["Ball_Status"].isin(
-        ["Detected", "Recovered"]
+        VISUAL
     ).mean()
 
     if measured < 0.30:

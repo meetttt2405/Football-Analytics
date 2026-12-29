@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as cfg
+from tracker_pipeline import VISUAL
 import match_settings as ms
 
 import pandas as pd
@@ -13,7 +14,7 @@ players = pd.read_csv(
 )
 
 ball = pd.read_csv(
-    str(cfg.DATA_DIR / 'final_ball_tracking.csv')
+    str(cfg.DATA_DIR / 'ball_tracking_v3.csv')
 )
 
 # Initial experimental threshold in pixels
@@ -44,9 +45,9 @@ for _, ball_row in ball.iterrows():
 
         possession_team = "Out of Play"
 
-    # Only use measured ball positions
+    # Use visual candidates, excluding predictions and interpolation
     elif (
-        status in ["Detected", "Recovered"]
+        status in VISUAL
         and pd.notna(bx)
         and pd.notna(by)
     ):

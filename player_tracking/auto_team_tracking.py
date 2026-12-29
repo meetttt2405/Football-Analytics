@@ -213,6 +213,7 @@ while True:
                 "Team": team_name,
                 "X": x,
                 "Y": y,
+                "Height_px": y2-y1,
                 "Confidence": float(box.conf.item())
             })
 
@@ -258,7 +259,7 @@ df = pd.DataFrame(
     tracking_data,
     columns=[
         "Frame", "Time", "Player_ID",
-        "Team", "X", "Y", "Confidence"
+        "Team", "X", "Y", "Height_px", "Confidence"
     ]
 )
 df.to_csv(str(cfg.DATA_DIR / 'botsort_tracking_data.csv'), index=False)

@@ -16,7 +16,7 @@ frame_number = int(calibration["frame"].item())
 
 # Load tracking datasets
 players = pd.read_csv(str(cfg.DATA_DIR / 'botsort_tracking_data.csv'))
-ball = pd.read_csv(str(cfg.DATA_DIR / 'advanced_ball_tracking.csv'))
+ball = pd.read_csv(str(cfg.DATA_DIR / 'ball_tracking_v3.csv'))
 
 # Select calibrated frame
 players = players[players["Frame"] == frame_number]

@@ -192,10 +192,13 @@ def stabilize(players,fps):
     return (pd.concat(result,ignore_index=True).sort_values(["Frame","Player_ID"])
             if result else raw.assign(Interpolated=False))
 
-def coordinates(force=False):
+def coordinates(force=False, rebuild_ball=False):
     maps,fps,d=load_maps(force)
     players=stabilize(pd.read_csv(cfg.DATA_DIR/"botsort_tracking_data.csv"),fps)
-    ball=pd.read_csv(cfg.DATA_DIR/"final_ball_tracking.csv").sort_values("Frame").drop_duplicates("Frame")
+    players.to_csv(cfg.DATA_DIR/"stabilized_player_tracking.csv",index=False)
+    from tracker_pipeline import ensure_v3
+    ball=ensure_v3(len(maps),rebuild_ball)
+    ball["Tracker"]="V3"
     def add(df,x,y,newx,newy):
         values=[]
         for r in df[["Frame",x,y]].itertuples(index=False,name=None):
@@ -203,7 +206,6 @@ def coordinates(force=False):
             values.append(project(maps[i],r[1],r[2]) if 0<=i<len(maps) and np.isfinite(maps[i]).all() else (np.nan,np.nan))
         df[[newx,newy]]=pd.DataFrame(values,index=df.index,columns=[newx,newy])
         df["Time"]=df["Frame"]/fps
-    players.to_csv(cfg.DATA_DIR/"stabilized_player_tracking.csv",index=False)
     add(players,"X","Y","X_m","Y_m")
     add(ball,"Ball_X","Ball_Y","Ball_X_m","Ball_Y_m")
     players.to_csv(cfg.DATA_DIR/"player_coordinates_meters.csv",index=False)
@@ -290,7 +292,7 @@ def render(players,ball,maps,fps,preview=False):
                 label(pitch,"Pitch mapping unavailable",255,40)
             if ms.goal_at(i):
                 label(left,"GOAL (manual)",550,26,(0,220,255))
-            label(left,f"Mapped players: {count} | Ball: {state}",14,502)
+            label(left,f"Mapped players: {count} | Ball V3: {state}",14,502)
             for j,role in enumerate(roles[:4]):
                 label(pitch,ms.team_name(role),18+j*175,510,ms.team_color(role,roles))
             writer.write(np.hstack((left,pitch)))

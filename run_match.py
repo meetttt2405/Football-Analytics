@@ -21,6 +21,9 @@ def main():
         if name.name!=args.video or not (ROOT/"input_videos"/name).is_file():
             p.error("Supply the filename of a video in input_videos.")
         os.environ["FOOTBALL_VIDEO"]=args.video
+    os.environ["OPENCV_FFMPEG_THREADS"]="1"
+    for key in ("OMP_NUM_THREADS","MKL_NUM_THREADS","OPENBLAS_NUM_THREADS"):
+        os.environ[key]="2"
     os.chdir(ROOT)
     import config as cfg
     import pandas as pd
@@ -31,9 +34,9 @@ def main():
     if not ms.PATH.exists():
         ms.save(ms.SETTINGS)
     print("Selected:",cfg.VIDEO_PATH,flush=True)
-    def run(path):
+    def run(path,*extra):
         print("\nRunning",path,flush=True)
-        subprocess.run([sys.executable,str(ROOT/path)],cwd=ROOT,check=True)
+        subprocess.run([sys.executable,str(ROOT/path),*extra],cwd=ROOT,check=True)
     v=cv.VideoCapture(str(cfg.VIDEO_PATH))
     n=int(v.get(cv.CAP_PROP_FRAME_COUNT))
     fps=float(v.get(cv.CAP_PROP_FPS))
@@ -48,12 +51,20 @@ def main():
     # Preserve already completed detector work on this video.
     if args.retrack or not (cfg.DATA_DIR/"botsort_tracking_data.csv").exists():
         run("player_tracking/auto_team_tracking.py")
-    if args.retrack or not expected.exists():
-        run("ball_tracking/ball_detection.py")
+    def complete(path):
+        if not path.is_file():return False
+        try:
+            t=pd.read_csv(path)
+            return len(t)==n and t.Frame.tolist()==list(range(n)) and {"Ball_X","Ball_Y"}<=set(t)
+        except (ValueError,AttributeError):
+            return False
+    dirty=cfg.DATA_DIR/"ball_rebuild.pending"
+    if args.retrack or not complete(expected):
+        dirty.touch()
+        run("ball_tracking/ball_detection.py",*(["--fresh"] if args.retrack else []))
+    if not complete(expected):raise ValueError("Incomplete ball detection. Retry with cached tracking.")
     raw=pd.read_csv(expected)
-    if len(raw)!=n or set(raw.Frame)!=set(range(n)):
-        raise ValueError("Ball detection CSV is incomplete. Run again with --retrack and let the video finish.")
-    if args.retrack or not (cfg.DATA_DIR/"final_ball_tracking.csv").exists():
+    if dirty.exists() or not complete(cfg.DATA_DIR/"final_ball_tracking.csv"):
         run("ball_tracking/ball_outlier_detection.py")
         try:
             out=pd.read_csv(cfg.DATA_DIR/"ball_outliers.csv")
@@ -88,12 +99,24 @@ def main():
         if len(final)!=n or set(final.Frame)!=set(range(n)):
             raise ValueError("Ball tracking stopped early. Re-run with --retrack and let it finish.")
         run("ball_tracking/merge_ball_data.py")
-    players,ball,maps,fps=geo.coordinates(args.remap)
+        dirty.unlink(missing_ok=True)
+    marker=cfg.DATA_DIR/"v3_run.json"
+    marker.write_text('{"complete":false}',encoding="utf8")
+    players,ball,maps,fps=geo.coordinates(args.remap,rebuild_ball=args.retrack)
     if not args.no_replay:geo.render(players,ball,maps,fps)
     run("analysis/advanced_possession.py")
     run("analysis/velocity_possession.py")
     run("analysis/pass_detection.py")
     run("analysis/player_statistics_v2.py")
+    (cfg.DATA_DIR/"review_v32"/"summary.json").unlink(missing_ok=True)
+    try:
+        run("analysis/review_v32.py")
+    except subprocess.CalledProcessError:
+        print("V3.2 review unavailable. V3 results retained.")
+    import json
+    marker.write_text(json.dumps(dict(complete=True,tracker="V3",frames=len(ball),
+        replay=not args.no_replay, positions=int(ball[["Ball_X","Ball_Y"]].notna().all(axis=1).sum()),
+        visual=int(ball.Status.eq("Local_Visual").sum()))),encoding="utf8")
     print("\nResults:",cfg.DATA_DIR,flush=True)
-    print("Replay:",cfg.VIDEO_OUTPUT_DIR,flush=True)
+    if not args.no_replay: print("Replay:",cfg.VIDEO_OUTPUT_DIR,flush=True)
 if __name__=="__main__":main()

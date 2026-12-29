@@ -153,13 +153,94 @@ def upload_panel(st,root,matches):
 def main():
     import streamlit as st
     st.set_page_config(page_title="Touchline | Match review",page_icon="⚽",layout="wide")
-    st.markdown("""<style>
-    .block-container{max-width:1380px;padding-top:3.5rem}
-    .brand{color:#168666;letter-spacing:.16em;font-size:.82rem;font-weight:800}
-    [data-testid="stMetric"]{border:1px solid #819b922f;border-radius:12px;padding:14px 18px}
-    [data-testid="stMetricValue"]{font-weight:650;letter-spacing:-.04em}
-    video{border-radius:10px;background:#10221d}
-    </style><div class="brand">TOUCHLINE &nbsp; / &nbsp; FOOTBALL ANALYTICS</div>""",unsafe_allow_html=True)
+    from html import escape
+    def switch_theme():
+        st.session_state["touchline_cream"]=not st.session_state.get("touchline_cream",True)
+    cream=st.session_state.get("touchline_cream",True)
+    with st.container(horizontal=True,vertical_alignment="center",key="brandbar"):
+        brand=st.container()
+        st.button("Dark theme" if cream else "Red & cream",icon=":material/dark_mode:" if cream else ":material/light_mode:",on_click=switch_theme,key="palette_swap")
+    if cream:
+        st.html("""<style>
+        .stApp,[data-testid="stHeader"],[data-testid="stBottom"]{background:#fff6e4!important;color:#311b1a!important;color-scheme:light}
+        .stApp :is(h1,h2,h3,h4,h5,h6,[data-testid=stWidgetLabel],label,[data-testid=stCaptionContainer],summary),
+        [data-testid=stToolbar] button{color:#412323!important}
+        .stApp .wordmark,.stApp .hero,.stApp h3,.stApp .tag{color:#a71928!important}
+        .wordmark svg{stroke:#bb1e2f}
+        .stApp .tile,.stApp .breakdown{background:#fffaf0;border-color:#e5cdb6;box-shadow:0 3px 7px #5b200507}
+        .stApp .tile b{color:#991624}
+        .stApp .tile svg{color:#b51b2b}
+        .stApp .tile:nth-child(3){background:linear-gradient(110deg,#a20e21,#c62836);border-color:#a00f20;color:#fff7e3}
+        .stApp .tile:nth-child(3) :is(svg,b){color:#fff7e3}
+        .stApp .tile:nth-child(3) .detail{opacity:.94}
+        .stApp .breakdown hr{border-color:#e6cfb9}
+        .stApp [data-testid=stExpander] details{background:#fff9ee;border-color:#e2cab1}
+        .stApp [data-testid=stExpander] summary:hover{background:#f6e5cd}
+        .stApp [data-baseweb=select]>div,.stApp [data-baseweb=input],.stApp [data-baseweb=base-input],
+        .stApp [data-testid=stFileUploaderDropzone]{background:#fffaf0!important;color:#3b1e1f!important;border-color:#dfc6ad!important}
+        .stApp [data-baseweb=select] :is(svg,input),.stApp [data-testid=stFileUploaderDropzone] small{color:#613833!important;fill:currentColor}
+        .stApp [data-testid=stRadio] [data-baseweb=radio]>div:first-child{background:#cfbca8}
+        .stApp [data-testid=stRadio] [data-baseweb=radio]:has(input:checked)>div:first-child{background:#bc1b2f}
+        .stApp [data-testid=stRadio] [data-baseweb=radio]>div:first-child>div{background:#fffaf0}
+        .stApp [data-baseweb=tab-list]{border-color:#e7d2bb}
+        .stApp [role=tab]{color:#60463d}
+        .stApp [role=tab][aria-selected=true],.stApp [role=tab]:hover{color:#ab1323!important}
+        .stApp [data-baseweb=tab-highlight]{background:#bb1e2f!important}
+        .stApp [data-baseweb=tab-border]{background:#e7d2bb}
+        .stApp button[kind=secondary],.stApp [data-testid=stDownloadButton] button{border-color:#d9b9a0;background:#fffaf0;color:#a21422}
+        .stApp button[kind=primary],.stApp .st-key-palette_swap button,.stApp button[kind=secondary]:hover,.stApp [data-testid=stDownloadButton] button:hover{border-color:#ac1725;color:#fff9e8;background:#ae1627}
+        .stApp .st-key-palette_swap button:hover{background:#83121d}
+        .stApp [data-testid=stAlertContainer]{background:#f7e8d2;color:#44211f}
+        .stApp [data-testid=stAlertContainer] p{color:#44211f}
+        [data-baseweb=popover] [role=listbox],[data-baseweb=popover] [role=option]{background:#fff9ed!important;color:#412323!important}
+        [data-baseweb=popover] [role=option]:hover,[data-baseweb=popover] [role=option][aria-selected=true]{background:#f5dfcb!important}
+        .stApp [data-testid=stRadioOption]>div>div:first-child{background:#fffaf0!important;border:1px solid #b89c83!important}
+        .stApp [data-testid=stRadioOption][data-selected]>div>div:first-child{background:#b91b2f!important;border-color:#b91b2f!important}
+        .stApp [data-testid=stRadioOption]>div>div:first-child>div{background:#fffaf0!important}
+        .stApp [data-testid=stTab][aria-selected=true]{border-bottom:3px solid #ae1627!important;box-shadow:none!important}
+        .stApp [data-testid=stTab][aria-selected=true]::after{background:#ae1627!important}
+        .stApp [data-testid=stSelectbox] [role=group],.stApp [data-testid=stMultiSelect] [role=group]{background:#fffaf0!important;border-color:#d8bfa3!important}
+        .stApp [role=combobox], .stApp [role=group] button[aria-haspopup=listbox]{background:transparent!important;color:#471b1d!important}
+        .stApp [role=combobox]::placeholder{color:#805d4d!important}
+        [role=listbox][data-rac],[role=option][data-rac]{background:#fffaf0!important;color:#471b1d!important}
+        [role=option][data-rac]:is(:hover,[data-focused],[data-selected]){background:#f4e0c4!important}
+        </style>""")
+    brand.markdown("""<style>
+    .st-key-brandbar{padding-bottom:9px;border-bottom:1px solid #849eae3d}
+    .st-key-palette_swap button{border-radius:24px;padding:.36em 1.1em}
+    @media(max-width:650px){.st-key-brandbar .wordmark{font-size:14px;letter-spacing:.08em;gap:6px}.st-key-brandbar .wordmark svg{width:26px}.st-key-palette_swap button{padding:.2em .6em}}
+
+    .block-container{max-width:1480px;padding:3.7rem 4% 4rem}
+    .mast,.pair,.keyrow,.ruler{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .wordmark{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:850;letter-spacing:.14em}
+    .wordmark svg{width:39px}
+    .mast{padding:4px 0}
+    .tag,.keyrow,.detail,.ruler{font-size:13px;color:inherit;opacity:.8}
+    .tag,.ruler{font-family:monospace;letter-spacing:.08em}
+    .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:8px}
+    .hero{font-size:clamp(29px,3vw,42px);font-weight:770;letter-spacing:-.045em;line-height:1.18;margin-top:10px}
+    .deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .tile,.breakdown{border:1px solid #879daf38;background:#789bb010;border-radius:16px;padding:17px 20px}
+    .tile:nth-child(3){background:linear-gradient(115deg,#19cb9625,#1e947214);border-color:#38d7a859}
+    .pair{font-weight:600;font-size:14px}
+    .tile b{font-size:clamp(26px,2.6vw,40px);letter-spacing:-.045em;font-weight:720;display:block;line-height:1.35;font-variant-numeric:tabular-nums}
+    .tile svg{width:21px;height:21px;color:#25bb90}
+    .track{display:flex;overflow:hidden;height:13px;border-radius:5px;margin:14px 0;background:#8396ab30}
+    .keyrow{padding:6px 0;opacity:1;font-variant-numeric:tabular-nums}
+    .keyrow strong{margin-left:auto}
+    .keyrow span:last-child{min-width:57px;text-align:right}
+    .breakdown hr{margin:14px 0;border-color:#879daf38}
+    .band{margin:15px 0 2px;height:24px;border-radius:5px;overflow:hidden;display:flex;background:#8396ab20}
+    .ruler{font-size:11px;letter-spacing:0}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px}
+    video{border-radius:13px;background:#081115}
+    [data-testid=stMetricValue]{font-weight:700}
+    [data-testid=stTabs] button[role=tab] p{font-weight:600}
+    [data-testid=stTabs] [role=tablist]{gap:25px}
+    [data-testid=stDownloadButton] button{border-radius:9px}
+    [data-testid=stHeadingWithActionElements] h3{font-size:1.21rem;letter-spacing:-.02em}
+    @media(max-width:800px){.deck{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:12px}.tile svg,.mast .tag{display:none}.pair{font-size:13px}.detail{font-size:12px}.block-container{padding-inline:4%}}
+    </style><div class="mast"><div class="wordmark"><svg viewBox="0 0 44 32" fill="none" stroke="#47dcb1" stroke-width="2"><rect x="1" y="1" width="42" height="30" rx="5"/><path d="M22 1v30M1 9h7v14H1M43 9h-7v14h7"/><circle cx="22" cy="16" r="6"/></svg>TOUCHLINE</div><span class="tag">FOOTBALL ANALYTICS &nbsp; / &nbsp; MATCH REVIEW</span></div>""",unsafe_allow_html=True)
     root=root_dir()
     if root is None:
         st.error("Launch from the Football-Analytics folder with data and outputs inside it.")
@@ -173,11 +254,18 @@ def main():
     if not matches:
         st.info("Upload a clip above to start your first analysis.")
         return
-    left,right=st.columns([3,2])
-    left.title("Match review")
+    left,right,controls=st.columns([1.1,1,1.55],vertical_alignment="center")
+    left.markdown('<div class="hero">Match review</div>',unsafe_allow_html=True)
     key=right.selectbox("Processed match",matches,key="selected_match")
+    mode=None
     data=root/"data"/key
     output=root/"outputs"/key
+    # Touchline 4.2 switch
+    if (data/"review_v42"/"summary.json").is_file() and (root/"touchline_v42"/"view.py").exists():
+        if st.toggle("V4.2 player & possession review",value=True,key="touchline42_"+str(key)):
+            from runpy import run_path
+            run_path(str(root/"touchline_v42"/"view.py"))["show"](data)
+            return
     def read(name):
         p=data/name
         if p.exists():
@@ -189,53 +277,114 @@ def main():
     if (data/"match.json").exists():
         try:teams=list(json.loads((data/"match.json").read_text(encoding="utf-8-sig"))["team_names"].values())
         except (KeyError,ValueError,AttributeError,OSError):st.warning("Using team labels from the CSV files.")
+    report=data/"v3_run.json"
+    show_replay=True
+    if report.exists():
+        try:
+            info=json.loads(report.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            info={}
+        if not info.get("complete"):
+            st.warning("Analysis is in progress or stopped early. Run analysis again if it stopped.")
+            return
+        show_replay=info["replay"]
+        if not show_replay:
+            st.info("Replay skipped on the latest run. Analyse with replay enabled to refresh it.")
+    else:
+        st.caption("Earlier results · Run analysis with cached tracking to update this match to V3.")
     stats=read("player_metrics.csv")
     events=read("pass_detection.csv")
     options={label:name for label,name in zip(["Velocity","Distance"],files[:2]) if (data/name).exists()}
+    adaptive=(data/"review_v32"/"summary.json").is_file()
+    if adaptive:options={"Adaptive V3.2":"review_v32/possession_review.csv",**options}
     if options:
-        mode=st.radio("Possession method",list(options),horizontal=True)
+        mode=controls.radio("Possession method",list(options),horizontal=True)
         df=read(options[mode])
+        if mode=="Adaptive V3.2":
+            df["V3_Team"]=df.Possession_Team
+            df["Possession_Team"]=df.Review_Team
+            df["V3_ID"]=df.Player_ID
+            df["Player_ID"]=df.Review_ID
+            events=read("review_v32/pass_review.csv")
     else:df=pd.DataFrame()
     if "Team" in stats:teams+=stats.Team.dropna().astype(str).unique().tolist()
     total,active,assigned,counts,other=possession(df,teams)
     n_pass=int(events.Event.eq("Possible Completed Pass").sum()) if "Event" in events else None
-    cards=st.columns(4)
-    for c,label,value in zip(cards,["Active frames","Assigned frames","Possession coverage","Possible completed passes"],
-        [f"{active:,}" if total else "—",f"{assigned:,}" if total else "—",f"{assigned/active:.1%}" if active else "—",n_pass if n_pass is not None else "—"]):
-        c.metric(label,value)
-    st.write("")
+    if adaptive and mode=="Adaptive V3.2":
+        n_pass=int((events.Event.eq("Possible Completed Pass") & events.Review.eq("Supported candidate")).sum())
+    icons=['M3 4h18v16H3z M12 4v16 M3 9h4v6H3 M21 9h-4v6h4','M5 12l5 5L20 6','M3 20V12M9 20V5M15 20V9M21 20V3','M3 18L19 5M9 5h10v10']
+    cards=[('Active frames',f'{active:,}' if total else '—',f'{total-active:,} out of play'),
+           ('Assigned frames',f'{assigned:,}' if total else '—',f'{active-assigned:,} unassigned'),
+           ('Possession coverage',f'{assigned/active:.1%}' if active else '—','Of all active frames'),
+           ('Possible completions',str(n_pass) if n_pass is not None else '—','Adaptive pass review' if mode=='Adaptive V3.2' else 'Velocity pass review')]
+    html='<div class="deck">'
+    for (title,value,note),icon in zip(cards,icons):
+        html+=f'<div class="tile"><div class="pair">{title}<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="{icon}"/></svg></div><b>{value}</b><div class="detail">{note}</div></div>'
+    st.markdown(html+'</div>',unsafe_allow_html=True)
+    palette=['#365c88','#bd1b30','#693d74','#aa5611'] if cream else ['#649efe','#52e2b3','#c28df9','#fcab74']
+    colors={t:palette[i%len(palette)] for i,t in enumerate(counts)}
+    neutral='#cfbda4' if cream else '#78869a'
+    def swatch(c):
+        return f'<i class="dot" style="background:{c}"></i>'
+    def clock(t):
+        t=max(0,int(t))
+        return f'{t//60:02d}:{t%60:02d}'
+    def timeline():
+        if not total:return
+        labels=df.Possession_Team.fillna("Unknown").astype(str).str.strip()
+        seq=[colors.get(x,'#313944' if x=='Out of Play' else neutral) for x in labels]
+        from itertools import groupby
+        track=''.join(f'<span style="flex:{sum(1 for _ in g)};background:{c}"></span>' for c,g in groupby(seq))
+        timed='Time' in df and df.Time.notna().any()
+        ticks=[clock(df.Time.max()*i/4) if timed else f'F{round((total-1)*i/4)}' for i in range(5)]
+        legend=''.join(f'<span>{swatch(c)}{escape(str(t))}</span>' for t,c in colors.items())
+        legend+=f'<span>{swatch(neutral)}Unassigned</span>'
+        if total>active:legend+=f'<span>{swatch("#313944")}Out of play</span>'
+        st.markdown('<div class="pair">Possession timeline</div><div class="band">'+track+'</div><div class="ruler">'+''.join('<span>'+x+'</span>' for x in ticks)+'</div><div class="legend">'+legend+'</div>',unsafe_allow_html=True)
     tab,heat,passes,players=st.tabs(["Replay & possession","Team heatmaps","Pass review","Player stats"])
     with tab:
         a,b=st.columns([2,1])
         with a:
             st.subheader("Tactical replay")
+            web=None
             video=output/"videos/full_tactical_replay.mp4"
-            if video.is_file():
+            if show_replay and video.is_file():
                 try:
                     with st.spinner("Preparing browser playback…"):
                         web=browser_copy(video)
                     st.video(str(web))
-                    st.caption("Original footage on the left · Estimated pitch positions on the right")
+                    timeline()
                 except (RuntimeError,OSError,subprocess.SubprocessError):
                     st.warning("Browser conversion failed. Open the original replay in your video player.")
                     st.code(str(video))
                 if video.stat().st_size<100_000_000:
-                    st.download_button("Download original replay",video.read_bytes(),video.name,"video/mp4")
+                    st.download_button("Download tactical replay",video.read_bytes(),video.name,"video/mp4")
             else:st.info("No full replay was exported for this match.")
         with b:
-            st.subheader("Possession")
-            if assigned:
-                st.caption(f"Share of {assigned:,} assigned frames. {active-assigned:,} active frames remain unassigned.")
-                for team,n in counts.items():
-                    st.text(f"{team}   {n/assigned:.1%}   ·   {n:,} frames")
-                    st.progress(n/assigned)
-            else:st.info("No frames assigned to a team.")
+            st.subheader("Active play")
+            if active:
+                parts=[(t,n,colors[t]) for t,n in counts.items()]+[('Unassigned',active-assigned,neutral)]
+                bars=''.join(f'<span style="width:{100*n/active}%;background:{c}"></span>' for t,n,c in parts)
+                html=f'<div class="breakdown"><div class="pair">Frame distribution<span class="detail">{active:,} active</span></div><div class="track">{bars}</div>'
+                for t,n,c in parts:
+                    html+=f'<div class="keyrow"><span>{swatch(c)}{escape(str(t))}</span><strong>{n:,}</strong><span>{n/active:.1%}</span></div>'
+                if assigned:
+                    shares=' · '.join(f'{escape(str(t))} {n/assigned:.1%}' for t,n in counts.items())
+                    html+=f'<hr><div class="pair">Assigned frames only</div><div class="detail">{shares}</div>'
+                if len(other):
+                    html+='<hr><div class="pair">Unassigned frames</div>'
+                    for t,n in other.items():
+                        html+=f'<div class="keyrow"><span>{escape(str(t))}</span><strong>{n:,}</strong></div>'
+                st.markdown(html+'</div>',unsafe_allow_html=True)
+            else:st.info("No active frames to compare.")
             if total:
-                st.divider()
-                for label,n in other.items():st.text(f"{label}   {n:,}")
-                st.text(f"Out of play   {total-active:,}")
-                st.caption("Out-of-play intervals can be manually annotated. Missing team assignments limit interpretation.")
-                st.download_button("Possession CSV",df.to_csv(index=False),options[mode],"text/csv")
+                st.download_button("Download possession CSV",df.to_csv(index=False),Path(options[mode]).name,"text/csv")
+        with st.expander("Tracking and scoring notes"):
+            if report.exists():
+                st.write(f"Ball tracker V3 estimated positions in {info['positions']:,} of {info['frames']:,} frames, including {info['visual']:,} local visual matches.")
+            st.write("Possession uses visual candidates. Predictions, optical flow and interpolation alone cannot establish possession. Coverage measures how often a team was assigned.")
+            if adaptive:
+                st.write("Adaptive V3.2 checks V3 assignments against player proximity and movement. Scores from 0 to 100 indicate evidence strength. They are not probabilities. ID links remain provisional.")
     with heat:
         st.subheader("Observed player locations")
         st.caption("Warmer areas show more observations. Read each map separately. Camera coverage affects the result.")
@@ -258,12 +407,35 @@ def main():
         st.dataframe(view,hide_index=True,width="stretch")
         st.download_button("Download filtered CSV",view.to_csv(index=False),name,"text/csv",key=name)
     with passes:
-        st.subheader("Candidate events")
+        st.subheader("Pass review")
+        if not events.empty and web is not None and "Time" in df and "Frame" in df:
+            def event_name(i):
+                r=events.iloc[i]
+                return f"#{i+1}   ·   {r.From_Team}   ·   ID {int(r.Passer_ID)} → {int(r.Receiver_ID)}   ·   Frames {int(r.Start_Frame)}–{int(r.End_Frame)}"
+            picked=st.selectbox("Watch a candidate",range(len(events)),index=None,format_func=event_name,key=f"event_{key}_{mode}")
+            if picked is not None:
+                r=events.iloc[picked]
+                end=r.get("Reception_frame")
+                if pd.isna(end):end=r.End_Frame
+                times=df.set_index("Frame").Time
+                start_s=times.get(r.Start_Frame)
+                end_s=times.get(end)
+                if pd.notna(start_s) and pd.notna(end_s):
+                    st.video(str(web),start_time=max(0,int(start_s)-1),end_time=int(end_s)+2)
+                    st.caption(f"Release near {start_s:.2f} s · Estimated reception near {end_s:.2f} s · {r.get('Review',r.Event)}")
+
         st.caption("Events use velocity-based possession. Check the start and end frames in the replay before counting a pass as completed.")
-        table(events,"pass_detection.csv")
+        if adaptive and mode=="Adaptive V3.2":
+            st.caption("All V3 candidates are shown. The count above includes supported completions only. Distance and speed use original V3 timing.")
+            table(events,"pass_review.csv")
+        else:table(events,"pass_detection.csv")
     with players:
         st.subheader("Visible player tracks")
         st.caption("Distance and speed are estimates for visible track segments. A player can receive multiple tracking IDs.")
         table(stats,"player_metrics.csv")
+        if adaptive:
+            st.subheader("Suggested ID links")
+            st.caption("Player metrics and replay keep the original tracks.")
+            table(read("review_v32/id_links.csv"),"id_links.csv")
 
 if __name__=="__main__":main()
