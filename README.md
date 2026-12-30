@@ -98,6 +98,45 @@ Choose a processed match to compare possession methods, view team heatmaps, filt
 | `--retrack` | Rerun player and ball detection |
 | `--no-replay` | Skip video rendering |
 
+
+
+<!-- touchline-v42 -->
+## V4.2 · Player and possession review
+
+Use the experimental review to inspect which player was closest to the ball, why a frame was left unassigned and where two track IDs may belong to the same person. The original replay and statistics remain available.
+
+### Run a review
+
+Follow [Run locally](#run-locally) first. Once the base pipeline finishes, run these commands from the project root. Replace `match.mp4` with the same filename you processed.
+
+```powershell
+.\.venv\Scripts\python.exe .\touchline_v42\review.py --video "match.mp4"
+.\.venv\Scripts\python.exe -m streamlit run .\dashboard\match_dashboard.py --server.address 127.0.0.1
+```
+
+Select the processed match and turn on **V4.2 player & possession review**. Move the frame slider to inspect the pitch. The yellow ring marks a provisional control assignment. Use **Track audit** to inspect suggested ID links or download the CSVs.
+
+- **New clips** need their own calibration and a unique filename stem. Start with a short, continuous wide shot.
+- **After changing tracking or calibration**, refresh the base analysis and append `--rebuild` to the review command to refresh cached candidates.
+- **Limited memory** users can run the base pipeline with `--no-replay`. The review reads saved data and samples shirt colours without rendering another video. Close the dashboard during analysis if memory is tight.
+
+### What the review checks
+
+| Stage | Decision |
+|---|---|
+| People | Keep original IDs for comparison. Flag off-pitch observations, short tracks, overlaps and uncertain shirt colours. |
+| Track links | Suggest a join when two same-kit tracks agree on time, motion and position with no close alternative. |
+| Control | Require sustained proximity in the image and on the pitch, with limited relative motion. Leave opposing challenges contested. |
+| Passes | Check for sustained control at both ends and ball observations along the path. A change of kit suggests a possible turnover. |
+
+### Example from a second clip
+
+On a 935-frame tactical-camera clip at 30 fps, the review found 531 in-bounds ball candidates and assigned control in 52 frames (5.6%). All 52 went to the same kit. With 883 frames unassigned, a team possession percentage would be misleading. No pass met every check. Passes may still have occurred.
+
+These counts measure coverage. Accuracy needs independent labels. Kit colours are learned separately for each clip. A different shirt may belong to an official or a goalkeeper. Track IDs are temporary, and camera drift affects distances.
+
+Results are stored in `data/<video-stem>/review_v42/`. Open `summary.json` for totals, `possession.csv` for frame decisions, `people.csv` for screening reasons, `links.csv` for proposed joins and `events.csv` for pass and turnover candidates.
+
 ## Where results go
 
 - `data/<video-stem>/` holds calibration, tracking CSVs, possession, pass candidates and player metrics. Optional `match.json` settings include team names and manually marked events.

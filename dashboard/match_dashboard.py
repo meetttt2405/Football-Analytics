@@ -260,6 +260,18 @@ def main():
     mode=None
     data=root/"data"/key
     output=root/"outputs"/key
+    # Touchline V5 verification
+    if (data/"review_v43/selected.json").is_file() and (root/"touchline_v5/view.py").is_file():
+        if st.toggle("V5 verification",value=True,key="v5_"+str(key)):
+            from runpy import run_path
+            run_path(str(root/"touchline_v5/view.py"))["show"](data)
+            return
+    # Touchline 4.3 review
+    if (data/"review_v43"/"selected.json").exists() and (root/"touchline_v43/panel.py").exists():
+        if st.toggle("V4.3 ball review",value=True,key="review43_"+str(key)):
+            from runpy import run_path
+            run_path(str(root/"touchline_v43/panel.py"))["show"](data)
+            return
     # Touchline 4.2 switch
     if (data/"review_v42"/"summary.json").is_file() and (root/"touchline_v42"/"view.py").exists():
         if st.toggle("V4.2 player & possession review",value=True,key="touchline42_"+str(key)):
