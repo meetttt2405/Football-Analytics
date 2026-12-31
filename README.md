@@ -1,11 +1,21 @@
-# Football Analytics
+# Touchline · Football Analytics
 
-Turn a football clip into a top-down replay, then inspect who may have controlled the ball, where players moved and which passes warrant a second look.
+Touchline turns a single-camera football clip into a **2D tactical replay**, team heatmaps and a frame-by-frame record of estimated ball control. It runs locally with Python, OpenCV, YOLOv8 and Streamlit.
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 ![OpenCV](https://img.shields.io/badge/OpenCV-164A41?logo=opencv&logoColor=white)
 ![YOLOv8](https://img.shields.io/badge/YOLOv8-111827)
 ![Streamlit](https://img.shields.io/badge/Streamlit-CC3744?logo=streamlit&logoColor=white)
+
+[Run locally](#run-locally) · [Find a dashboard view](#dashboard-views) · [See the V5 results](#v5-results)
+
+**Start with the replay.** A short, uninterrupted wide shot and a few pitch landmarks are enough to try the main workflow. The optional V5 review learns from ball positions you accept or reject and ranks uncertain positions in other clips.
+
+| Goal | What to run |
+|---|---|
+| See a match from above | Base pipeline and dashboard |
+| Inspect player IDs and estimated control | Add the V4.2 review |
+| Review missing ball positions and score new proposals | Add the V4.3 scan, then open V5 in the dashboard |
 
 ## Watch the attack
 
@@ -21,51 +31,11 @@ Blue and white dots represent tracked players. Yellow marks the estimated ball p
 
 Blue's strongest hotspot sits just outside the lower edge of the right penalty area. White's sits inside the box. Warmer colours indicate more observations within each map. Areas outside the camera view have little or no data.
 
-## What the system found
-
-One 17.8-second clip at 25 fps produced 445 replay frames. A manual annotation marked the final 245 frames out of play. The remaining 200 frames illustrate how possession estimates change with the method.
-
-| Possession method | Assigned frames | Coverage | Blue | White |
-|---|---:|---:|---:|---:|
-| Distance | 81 / 200 | 40.5% | 71 | 10 |
-| Distance and relative velocity | 64 / 200 | 32.0% | 64 | 0 |
-
-At frames 29–38, the ball passed close to a White player. The distance method assigned possession to White. The velocity method flagged a possible pass because the ball was moving quickly relative to that player. All 64 assigned frames went to Blue, while 136 active frames remained unassigned. The clip provides no basis for claiming Blue controlled the entire sequence.
-
-### Two passes to review
-
-| Frames | Tracking IDs | Estimated distance | Duration | Average speed |
-|---|---|---:|---:|---:|
-| 9–69 | 11 → 103 | 29.95 m | 2.4 s | 44.92 km/h |
-| 107–152 | 103 → 40 | 30.01 m | 1.8 s | 60.02 km/h |
-
-Both events are candidates inferred from changes in control. Tracking IDs can change when players overlap. These results describe one clip. Measuring accuracy requires independent annotations across more matches.
-
-## How it works
-
-```mermaid
-flowchart TD
-    V[Match video] --> P[YOLOv8 and BoT-SORT]
-    P --> T[Jersey colour clustering and track smoothing]
-    V --> B[Ball detection and recovery]
-    B --> K[Outlier filtering and Kalman tracking]
-    V --> H[Pitch calibration and camera motion]
-    H --> M[Projection onto the pitch]
-    K --> M
-    T --> M
-    M --> R[Tactical replay]
-    M --> A[Possession and pass candidates]
-    M --> S[Visible-track statistics and heatmaps]
-    R --> D[Streamlit dashboard]
-    A --> D
-    S --> D
-```
-
-The camera mapping follows pitch features between frames. A saved calibration links image pixels to pitch coordinates. When camera motion becomes unreliable, add another calibration near the affected sequence. Player speed and distance estimates cover usable portions of each track.
-
 ## Run locally
 
-The commands below use Windows PowerShell. Start with a short, continuous wide shot with visible field markings and contrasting kits.
+Use Windows PowerShell on a computer with Python, Git and a desktop display. Calibration opens a separate OpenCV window. Start with a 15–30 second MP4 that shows clear pitch markings and contrasting kits. No API key is required.
+
+### 1. Set up the project
 
 ```powershell
 git clone https://github.com/meetttt2405/Football-Analytics.git
@@ -75,80 +45,152 @@ py -m venv .venv
 New-Item -ItemType Directory -Force -Path input_videos, models | Out-Null
 ```
 
-1. Put your video in `input_videos`. The example below uses `match.mp4`. Give each clip a unique filename stem so its results stay separate.
-2. Place the YOLOv8 nano weights at `models/yolov8n.pt`. The separate pitch detection script uses `models/pitch_model.pt`. See [configuration](config.py) for model paths. Videos and weights are excluded from Git.
-3. Start the pipeline from the project root.
+Place your clip in `input_videos/` and the YOLOv8 nano weights in `models/yolov8n.pt`. Only the standalone [pitch detector](pitch_mapping/pitch_detection.py) needs `models/pitch_model.pt`. The main calibration workflow uses landmark pairs and camera motion. Videos and weights are excluded from Git. See [config.py](config.py) for paths.
+
+### 2. Calibrate and track
+
+Replace `match.mp4` with your filename. Give each clip a unique name so its calibration and tracking stay separate.
 
 ```powershell
-.\.venv\Scripts\python.exe .\run_match.py --video "match.mp4"
+$video = "match.mp4"
+.\.venv\Scripts\python.exe .\run_match.py --video $video
 ```
 
-On first use, choose a frame with clear line intersections. Match the same landmarks in the footage and pitch diagram. Spread the points across the visible field. Press **U** to undo a point, **S** to save a calibration and **Q** to finish calibration. Let tracking run to the end.
+1. In the video on the left, click a line intersection such as a penalty-area corner. Click the corresponding yellow landmark on the pitch diagram.
+2. Confirm at least four pairs. Aim for five or six spread across the visible pitch. Press **U** to undo or right-click a video point to remove it.
+3. Press **S** and wait for **SAVED**. Use **N** and **P** to inspect other frames. Check that the overlay follows the painted lines and save another calibration if it drifts.
+4. Press **Q** in the calibration window to finish. Let the remaining stages run until the terminal reports the results folder.
+
+The base run writes `outputs/<clip>/videos/full_tactical_replay.mp4`. For `match.mp4`, the folder name is `match`.
+
+For replay and heatmaps alone, skip to step 4.
+
+### 3. Prepare the optional V5 review
+
+Run these in order after the base analysis finishes. Keep the same PowerShell session so `$video` stays defined.
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run .\dashboard\match_dashboard.py
+.\.venv\Scripts\python.exe .\touchline_v42\review.py --video $video
+.\.venv\Scripts\python.exe .\touchline_v43\scan.py --video $video
 ```
 
-Choose a processed match to compare possession methods, view team heatmaps, filter pass candidates and export player statistics.
+V4.2 screens player observations and proposes track links. V4.3 searches short gaps between ball observations. V5 uses those results when you open the dashboard. The optional stages also need to run for clips uploaded through Streamlit.
 
-| Option for `run_match.py` | Purpose |
-|---|---|
-| `--calibrate` | Add or revise pitch landmarks |
-| `--remap` | Recalculate camera motion |
-| `--retrack` | Rerun player and ball detection |
-| `--no-replay` | Skip video rendering |
-
-
-
-<!-- touchline-v42 -->
-## V4.2 · Player and possession review
-
-Use the experimental review to inspect which player was closest to the ball, why a frame was left unassigned and where two track IDs may belong to the same person. The original replay and statistics remain available.
-
-### Run a review
-
-Follow [Run locally](#run-locally) first. Once the base pipeline finishes, run these commands from the project root. Replace `match.mp4` with the same filename you processed.
+To export a separate tracking video with yellow ball markers and cyan proposals, repeat the scan with `--export`. This video shows the proposals before manual review.
 
 ```powershell
-.\.venv\Scripts\python.exe .\touchline_v42\review.py --video "match.mp4"
+.\.venv\Scripts\python.exe .\touchline_v43\scan.py --video $video --export
+```
+
+### 4. Open the dashboard
+
+```powershell
 .\.venv\Scripts\python.exe -m streamlit run .\dashboard\match_dashboard.py --server.address 127.0.0.1
 ```
 
-Select the processed match and turn on **V4.2 player & possession review**. Move the frame slider to inspect the pitch. The yellow ring marks a provisional control assignment. Use **Track audit** to inspect suggested ID links or download the CSVs.
+Choose your clip under **Processed match**. For previously processed clips, this is the only command needed to reopen the dashboard.
 
-- **New clips** need their own calibration and a unique filename stem. Start with a short, continuous wide shot.
-- **After changing tracking or calibration**, refresh the base analysis and append `--rebuild` to the review command to refresh cached candidates.
-- **Limited memory** users can run the base pipeline with `--no-replay`. The review reads saved data and samples shirt colours without rendering another video. Close the dashboard during analysis if memory is tight.
+You can also upload an MP4 up to 200 MB through **Upload or analyse a video**. Choose **Use cached tracking** for a normal run, **Adjust calibration** for alignment problems or **Rebuild tracking** to replace detections. The upload workflow runs the base pipeline. Follow step 3 to enable the later reviews.
 
-### What the review checks
+## Dashboard views
 
-| Stage | Decision |
+The first enabled review switch determines which screen opens. Turn it off to reveal the next available view. Switching views preserves your decisions.
+
+| To see | Choose |
 |---|---|
-| People | Keep original IDs for comparison. Flag off-pitch observations, short tracks, overlaps and uncertain shirt colours. |
-| Track links | Suggest a join when two same-kit tracks agree on time, motion and position with no close alternative. |
-| Control | Require sustained proximity in the image and on the pitch, with limited relative motion. Leave opposing challenges contested. |
-| Passes | Check for sustained control at both ends and ball observations along the path. A change of kit suggests a possible turnover. |
+| Label counts, model checks and a downloadable review CSV | **V5 verification** |
+| Before, current and after frames for each proposed ball position | Turn off V5 and enable **V4.3 ball review** |
+| Interactive 2D pitch, control decisions and suggested ID links | Turn off V5 and V4.3, then enable **V4.2 player & possession review** |
+| Original tactical replay, possession methods, team heatmaps, pass review and player stats | Turn off all three switches |
 
-### Example from a second clip
+In **Ball review**, accept a position only when the ball is visible inside the cyan marker. Reject a clear miss or leave an uncertain frame pending. Select **Include reviewed frames** to revisit a decision. Changes are saved locally for that analysis run.
 
-On a 935-frame tactical-camera clip at 30 fps, the review found 531 in-bounds ball candidates and assigned control in 52 frames (5.6%). All 52 went to the same kit. With 883 frames unassigned, a team possession percentage would be misleading. No pass met every check. Passes may still have occurred.
+## How it works
 
-These counts measure coverage. Accuracy needs independent labels. Kit colours are learned separately for each clip. A different shirt may belong to an official or a goalkeeper. Track IDs are temporary, and camera drift affects distances.
+```mermaid
+flowchart TD
+    A[Football clip] --> B[YOLOv8 and BoT-SORT]
+    A --> C[Pitch calibration and camera motion]
+    B --> D[Player and ball tracks]
+    C --> E[Pitch coordinates]
+    D --> E
+    E --> F[Tactical replay and heatmaps]
+    E --> G[Player and control review]
+    G --> H[Short-gap ball proposals]
+    H --> I[Manual decisions]
+    I --> J[Reviewed control and pass estimates]
+    I --> K[V5 scoring on other clips]
+```
 
-Results are stored in `data/<video-stem>/review_v42/`. Open `summary.json` for totals, `possession.csv` for frame decisions, `people.csv` for screening reasons, `links.csv` for proposed joins and `events.csv` for pass and turnover candidates.
+- **Pitch mapping** uses a homography to project image positions onto a 105 × 68 metre pitch. Camera motion updates the mapping across frames.
+- **Player review** checks shirt colour, position and movement. A review ID can span multiple original tracks. It can still change after an overlap.
+- **Ball verification** uses logistic regression with features such as trajectory changes, gap duration and distance to nearby players. V5 needs at least 24 labelled examples from other clips, including five accepts and five rejects, to score a new clip. Scores help prioritise review. They never overwrite manual labels.
+- **Possession and passes** require sustained proximity and limited relative motion. A possible pass also needs evidence of ball travel between two controlled touches. The original dashboard keeps its own estimates.
 
-## Where results go
+## V5 results
 
-- `data/<video-stem>/` holds calibration, tracking CSVs, possession, pass candidates and player metrics. Optional `match.json` settings include team names and manually marked events.
-- `outputs/<video-stem>/videos/` contains the tactical replay.
-- `outputs/<video-stem>/graphs/` contains the team heatmaps.
+The following results come from a different clip than the replay above. A 935-frame tactical-camera clip at 30 fps provided **133 proposed ball positions**. The reviewer accepted 81 and rejected 52. V5 held out groups of complete gaps in five rounds so frames from the same gap stayed together.
 
-## Limitations and next tests
+| Check | Result |
+|---|---:|
+| Always predict the most common label | 81 / 133 (60.9%) |
+| V5 agreement with the reviewer | 95 / 133 (71.4%) |
+| Accepted proposals among scores of 0.85 or higher | 5 / 9 |
+| Frames assigned control before → after review | 52 → 64 |
+| Possible passes meeting all checks | 0 |
 
-- Verify camera alignment against pitch markings, particularly after cuts or zooms.
-- Compare ball tracks with manually marked positions during fast movement and occlusion. Predictions can drift when detections disappear.
-- Test new jersey colours, camera angles and lighting. Two colour clusters can include referees or goalkeepers.
-- Evaluate pass candidates against reviewed events and report both precision and recall. Goals and stoppages currently rely on optional annotations.
+V5 matched 14 more decisions than the baseline. This test covered proposed positions in one clip. It did not measure full-video tracking accuracy or performance on unseen matches. Only 64 of 935 frames received a control assignment, so this clip cannot support a reliable team possession split. Zero qualifying passes leaves open the possibility of missed passes.
+
+### Check the ball tracker separately
+
+To compare raw YOLO, V1 and V3 estimates against hand-marked ball centres, run this after the base pipeline. The audit samples frames across the clip. It measures a different task from V5 proposal verification.
+
+```powershell
+.\.venv\Scripts\python.exe .\analysis\benchmark_ball.py --video "match.mp4" --samples 30 --seed 42
+```
+
+Click the ball centre when visible. Press **O** for out of view, **S** for hidden or uncertain, **B** to go back and **Q** to save and quit. The exploratory tolerance is 1% of frame width. Keep hidden frames separate from visible misses.
+
+## Project guide
+
+| Entry point | Responsibility |
+|---|---|
+| [run_match.py](run_match.py) | Run tracking, mapping, replay and base analysis |
+| [config.py](config.py) and [match_settings.py](match_settings.py) | Resolve paths and clip-specific settings |
+| [calibrate_match.py](calibrate_match.py) and [match_geometry.py](match_geometry.py) | Save landmark pairs, estimate camera motion and project positions |
+| [player_tracking/](player_tracking/) and [ball_tracking/](ball_tracking/) | Detect and track people and the ball |
+| [analysis/](analysis/) | Estimate possession, passes, movement and heatmaps |
+| [touchline_v42/](touchline_v42/) | Screen player observations and review track links |
+| [touchline_v43/](touchline_v43/) | Propose ball positions in short gaps and collect decisions |
+| [touchline_v5/](touchline_v5/) | Score proposals from manual labels and review control continuity |
+| [dashboard/match_dashboard.py](dashboard/match_dashboard.py) | Launch the local Streamlit interface |
+
+## Files and recovery
+
+| Path | Contents |
+|---|---|
+| `data/<clip>/` | Calibration, tracking, base possession and pass data |
+| `data/<clip>/review_v42/` | Screened players, ID links, frame decisions and events |
+| `data/<clip>/review_v43/<run>/` | Checkpoints, positions and manual labels in `decisions.json` |
+| `outputs/<clip>/videos/` | Base replay and optional `touchline_v43.mp4` |
+| `outputs/<clip>/graphs/` | Team heatmaps |
+
+**Back up the clip and its data folder together.** A fresh clone does not include your local reviews. The selected V4.3 run is recorded in `review_v43/selected.json`. To keep a portable table of the manual labels, use **Download V5 review**.
+
+- **Interrupted base ball detection** — Repeat the base command without `--retrack`. The detector saves progress every 25 frames. Other stages may restart.
+- **Low memory** — Close Streamlit during processing. Add `--no-replay` to the base command to skip rendering. Run one job per clip.
+- **Interrupted scan or export** — Repeat the same V4.3 command. Completed 120-frame blocks are reused when inputs match.
+- **Pitch drift** — Use `--calibrate` and `--remap` with the base command. Use `--retrack` only when you need fresh detections. After changing calibration or tracking, rerun V4.2 with `--rebuild`, then repeat V4.3. A new run may have different candidates.
+
+## Limitations
+
+Camera cuts, distant players, similar kits, airborne balls and occlusion can all introduce errors. Heatmaps cover observed locations only. Verify important events against the original footage.
+
+### Next tests
+
+- Evaluate V5 on a match excluded from training, with a different stadium and kit colours.
+- Measure ID switches during overlaps and missed detections near the touchline.
+- Compare pass candidates with annotated events and report precision and recall.
 
 ## Credits
 
