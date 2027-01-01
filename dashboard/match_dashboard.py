@@ -260,6 +260,11 @@ def main():
     mode=None
     data=root/"data"/key
     output=root/"outputs"/key
+    # Touchline V6 team shape
+    if st.toggle("V6 team shape", value=False, key="shape6_"+str(key)):
+        from runpy import run_path
+        run_path(str(root/"touchline_v6/shape.py"))["show"](data)
+        return
     # Touchline V5 verification
     if (data/"review_v43/selected.json").is_file() and (root/"touchline_v5/view.py").is_file():
         if st.toggle("V5 verification",value=True,key="v5_"+str(key)):
